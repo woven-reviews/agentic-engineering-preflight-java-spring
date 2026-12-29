@@ -6,7 +6,7 @@ name: preflight
 # (base image pull + layer cache) is warm before the real session-log export needs it.
 services:
   postgres:
-    image: postgres:17-alpine
+    image: docker.io/library/postgres:17-alpine
     environment:
       POSTGRES_USER: preflight
       POSTGRES_PASSWORD: preflight
@@ -22,9 +22,14 @@ services:
       retries: 20
 
   api:
-    image: maven:3.9-eclipse-temurin-21
+    image: docker.io/library/maven:3.9-eclipse-temurin-21
     working_dir: /app
     command: ./mvnw -B spring-boot:run
+    # Under podman, SELinux labels each container separately, so a recreated api container
+    # (after `down` and `up`) could not read the Maven cache the last one wrote. Docker
+    # Desktop ignores it.
+    security_opt:
+      - label=disable
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/preflight
       SPRING_DATASOURCE_USERNAME: preflight
@@ -45,7 +50,7 @@ services:
       start_period: 30s
 
   frontend:
-    image: oven/bun:1.3
+    image: docker.io/oven/bun:1.3
     working_dir: /app
     command: sh -c "bun install && bun run dev"
     volumes:
@@ -65,7 +70,7 @@ services:
 
   extractor:
     build: ./scripts
-    command: ["extract_claude_session_log.py", "--help"]
+    command: ["/extractor/extract_claude_session_log.py", "--help"]
 
 volumes:
   postgres-data:
